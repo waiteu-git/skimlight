@@ -13,8 +13,8 @@
     "build:bm": "node scripts/build-bookmarklet.mjs"
   },
   "dependencies": {
-    "@astrojs/node": "11.1.6",
-    "astro": "7.3.5",
+    "@astrojs/node": "11.2.1",
+    "astro": "7.5.2",
     "pdfjs-dist": "6.3.289"
   },
   "devDependencies": {
