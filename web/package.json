@@ -15,7 +15,7 @@
   "dependencies": {
     "@astrojs/node": "11.2.1",
     "astro": "7.5.2",
-    "pdfjs-dist": "6.3.289"
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
