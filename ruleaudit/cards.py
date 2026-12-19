@@ -25,6 +25,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ruleaudit.ids import is_safe_id
 from ruleaudit.situation import FIELDS
 
 KINDS = {"資格", "締切", "提出物", "禁止", "手続き", "給付", "その他"}
@@ -82,6 +83,10 @@ def load(path: Path) -> Subject:
         subj = Subject(raw["id"], raw["title"], raw["category"], sources, reqs, raw.get("attribution", ""))
     except (KeyError, TypeError) as e:
         raise CardError(f"{path}: カードの形が違います: {e}") from e
+    # ID は控えの保存先の path になる。path の区切りや .. を含む物は、ここで止める
+    for what, value in [("題材", subj.id)] + [("出典", s.id) for s in sources]:
+        if not is_safe_id(value):
+            raise CardError(f"{path}: {what}の ID に使えるのは英数字と - _ . だけです（先頭は英数字・64 字まで）: {value!r}")
     ids = set()
     sids = {s.id for s in sources}
     for s in sources:

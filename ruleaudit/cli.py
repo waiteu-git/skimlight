@@ -254,6 +254,7 @@ def cmd_situation(args) -> int:
 
 def cmd_registry(args) -> int:
     from ruleaudit import registry, snapshot
+    from ruleaudit.ids import is_safe_id
 
     recs = registry.load_records(Path(args.file))
     if args.action == "find":
@@ -264,6 +265,9 @@ def cmd_registry(args) -> int:
         return 0
     if not (args.psid and args.subject_id):
         sys.exit("registry card には psid と subject_id が要ります")
+    # subject_id はカードのファイル名と控えの置き場になる（書く前に形を確かめる）
+    if not is_safe_id(args.subject_id):
+        sys.exit(f"subject_id に使えるのは英数字と - _ . だけです（先頭は英数字・64 字まで）: {args.subject_id!r}")
     rec = next((r for r in recs if registry.psid(r) == args.psid), None)
     if rec is None:
         sys.exit(f"psid が見つかりません: {args.psid}")

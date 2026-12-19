@@ -26,6 +26,8 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
+from ruleaudit.ids import is_safe_id
+
 MAX_BYTES = 3 * 1024 * 1024
 TIMEOUT_S = 30
 CHROME_TIMEOUT_S = 60
@@ -118,10 +120,27 @@ def _check_url(url: str) -> urllib.parse.SplitResult:
     if "." not in host or host.endswith((".local", ".internal", ".localhost", ".test")):
         raise FetchError("公開ホスト名ではありません")
     for info in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP):
-        ip = ipaddress.ip_address(info[4][0])
-        if not ip.is_global:
+        if not _is_public_ip(ipaddress.ip_address(info[4][0])):
             raise FetchError("私的・予約済みのアドレスに解決されました")
     return u
+
+
+# IPv4 を下位 32 bit に包む IPv6 の帯。is_global だけでは、中が私的な IPv4 でも公開と判定される
+_WRAPS_IPV4 = tuple(ipaddress.ip_network(n) for n in (
+    "::ffff:0:0/96",  # IPv4-mapped
+    "::/96",  # IPv4 互換（::a.b.c.d）
+    "::ffff:0:0:0/96",  # IPv4-translated
+    "64:ff9b::/96",  # NAT64
+))
+
+
+def _is_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """公開のアドレスか。IPv4 を包んだ IPv6 は、中の IPv4 でも判定する。"""
+    if not ip.is_global:
+        return False
+    if ip.version == 6 and any(ip in net for net in _WRAPS_IPV4):
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF).is_global
+    return True
 
 
 def _pace(host: str) -> None:
@@ -225,7 +244,7 @@ def to_text(body: str, ctype: str) -> str:
 def store(root: Path, subject: str, source: str, url: str, method: str, text: str) -> SnapshotMeta:
     sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
     now = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    d = root / subject / source
+    d = _dir(root, subject, source)
     d.mkdir(parents=True, exist_ok=True)
     latest = latest_meta(root, subject, source)
     if latest and latest.sha256 == sha:
@@ -237,8 +256,16 @@ def store(root: Path, subject: str, source: str, url: str, method: str, text: st
     return meta
 
 
+def _dir(root: Path, subject: str, source: str) -> Path:
+    """控えの置き場。ID をそのまま path に使うので、形を確かめてから組み立てる（置き場の外へ出さない）。"""
+    for value in (subject, source):
+        if not is_safe_id(value):
+            raise FetchError(f"ID の形が正しくありません（英数字と - _ . だけ）: {value!r}")
+    return root / subject / source
+
+
 def history(root: Path, subject: str, source: str) -> list[SnapshotMeta]:
-    d = root / subject / source
+    d = _dir(root, subject, source)
     if not d.is_dir():
         return []
     out = []
