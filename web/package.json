@@ -13,9 +13,9 @@
     "build:bm": "node scripts/build-bookmarklet.mjs"
   },
   "dependencies": {
-    "@astrojs/node": "11.2.1",
-    "astro": "7.5.2",
-    "pdfjs-dist": "6.3.289"
+    "@astrojs/node": "11.2.2",
+    "astro": "7.5.3",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
